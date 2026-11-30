@@ -165,8 +165,8 @@ export const listPendingRegistrations = async (_req, res) => {
 
 export const reviewRegistration = async (req, res) => {
   const { status } = req.body ?? {};
-  if (!['pending', 'approved', 'rejected'].includes(status)) {
-    return res.status(400).json({ error: 'status must be pending, approved, or rejected' });
+  if (!['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ error: 'status must be approved or rejected' });
   }
 
   const { data, error } = await supabase
@@ -177,10 +177,25 @@ export const reviewRegistration = async (req, res) => {
       reviewed_by: req.user.id,
     })
     .eq('id', req.params.id)
+    .eq('status', 'pending')
     .select()
     .maybeSingle();
 
   if (error) return res.status(500).json({ error: error.message });
-  if (!data) return res.status(404).json({ error: 'Registration not found' });
+  if (!data) {
+    const { data: registration, error: lookupError } = await supabase
+      .from('registrations')
+      .select('status')
+      .eq('id', req.params.id)
+      .maybeSingle();
+
+    if (lookupError) return res.status(500).json({ error: lookupError.message });
+    if (!registration) return res.status(404).json({ error: 'Registration not found' });
+    if (registration.status !== 'pending') {
+      return res.status(409).json({ error: 'Registration already reviewed' });
+    }
+    return res.status(500).json({ error: 'Unable to review registration' });
+  }
+
   res.json(data);
 };
