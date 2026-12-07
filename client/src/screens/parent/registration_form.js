@@ -1,10 +1,12 @@
+
 import React, { useState } from 'react';
 import { View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
-import { useNavigation } from '@react-navigation/native'
-import { useQuery } from '@tanstack/react-query'; 
-import apiClient from '../../api/client.js'; 
+import { useNavigation } from '@react-navigation/native';
+import { useQuery } from '@tanstack/react-query';
+import apiClient from '../../api/client.js';
 import { Picker } from '@react-native-picker/picker';
- 
+import { formatSlot, sortSlots } from '../../utils/format.js';
+
 export default function RegistrationForm() {
     /* Set up all form content via useState(). */
     // Student Information:
@@ -13,12 +15,12 @@ export default function RegistrationForm() {
     const [studentPhone, setStudentPhone] = useState('');
     const [studentAge, setStudentAge] = useState('');
     const [studentDescription, setStudentDescription] = useState('');
-    
+
     // Parent Information:
     const [parentName, setParentName] = useState('');
-    const [parentEmail, setParentEmail] = useState(''); 
+    const [parentEmail, setParentEmail] = useState('');
     const [parentPhone, setParentPhone] = useState('');
-    
+
     // Program Selection:
     const [selectedProgram, setSelectedProgram] = useState('');
     const [selectedMode, setSelectedMode] = useState('');
@@ -27,208 +29,207 @@ export default function RegistrationForm() {
 
     const [submitting, setSubmitting] = useState(false);
 
-    //Set up navigation
-    const navigation = useNavigation()
+    // Set up navigation.
+    const navigation = useNavigation();
 
-    // Fetch programs locations, and time slots from the backend.
+    // Fetch programs, locations, and time slots from the backend.
     const { data: programs, isLoading: programsLoading } = useQuery({
         queryKey: ['programs'],
         queryFn: () => apiClient.get('/programs'),
-        });
-    
+    });
+
     const { data: locations, isLoading: locationsLoading } = useQuery({
         queryKey: ['locations'],
         queryFn: () => apiClient.get('/locations'),
-        });
-    
-        const { data: timeSlots, isLoading: timeSlotsLoading } = useQuery({
-            queryKey: ['timeSlots', selectedProgram, selectedMode, selectedLocation],
-            queryFn: async () => {
-                const params = new URLSearchParams({
-                    program_id: selectedProgram,
-                    mode: selectedMode,
-                    ...(selectedMode === 'in-person' && selectedLocation && { location_id: selectedLocation })
-                });
-                const result = await apiClient.get(`/time-slots?${params}`);
-                return result; 
+    });
+
+    const { data: timeSlots, isLoading: timeSlotsLoading } = useQuery({
+        queryKey: ['timeSlots', selectedProgram, selectedMode, selectedLocation],
+        queryFn: async () => {
+            const params = new URLSearchParams({
+                program_id: selectedProgram,
+                mode: selectedMode,
+                ...(selectedMode === 'in-person' && selectedLocation && { location_id: selectedLocation })
+            });
+            const result = await apiClient.get(`/time-slots?${params}`);
+            return result;
         },
         // Fetching for time slots is enabled only when we already have program and mode.
         enabled: !!selectedProgram && !!selectedMode,
     });
 
     const handleSubmit = async () => {
-      // Validate required fields; if any are empty, don't accept the submission.
-      if (!studentName
-        || !studentAge
-        || !parentName
-        || !parentEmail
-        || !parentPhone
-        || !selectedProgram
-        || !selectedMode
-        ||!selectedTimeSlot) {
-          alert('Please fill in all required fields');
-          return;
-      }
-      if (selectedMode === 'in-person' && !selectedLocation) {
-          alert('Please select a location for in-person mode');
-          return;
-      }
+        // Validate required fields; if any are empty, don't accept the submission.
+        if (!studentName
+            || !studentAge
+            || !parentName
+            || !parentEmail
+            || !parentPhone
+            || !selectedProgram
+            || !selectedMode
+            || !selectedTimeSlot) {
+            alert('Please fill in all required fields');
+            return;
+        }
 
-      // keyboardType is a hint, not validation — the field can still hold non-digits.
-      const age = parseInt(studentAge, 10);
-      if (Number.isNaN(age)) {
-          alert('Please enter a valid age');
-          return;
-      }
+        if (selectedMode === 'in-person' && !selectedLocation) {
+            alert('Please select a location for in-person mode');
+            return;
+        }
 
-      // First create the new student, then the new registration.
-      setSubmitting(true);
-      try {
-          // Add new student data to backend:
-          const studentData = await apiClient.post('/students', {
-              student_name: studentName,
-              student_email: studentEmail,
-              student_phone: studentPhone,
-              age,
-              description: studentDescription,
-              parent_name: parentName,
-              parent_email: parentEmail,
-              parent_phone: parentPhone,
-          });
+        // keyboardType is a hint, not validation — the field can still hold non-digits.
+        const age = parseInt(studentAge, 10);
+        if (Number.isNaN(age)) {
+            alert('Please enter a valid age');
+            return;
+        }
 
-          // Add new registration data to backend:
-          await apiClient.post('/registrations', {
-              student_id: studentData.id,
-              program_id: selectedProgram,
-              time_slot_id: selectedTimeSlot,
-          });
+        // First create the new student, then the new registration.
+        setSubmitting(true);
+        try {
+            // Add new student data to backend:
+            const studentData = await apiClient.post('/students', {
+                student_name: studentName,
+                student_email: studentEmail,
+                student_phone: studentPhone,
+                age,
+                description: studentDescription,
+                parent_name: parentName,
+                parent_email: parentEmail,
+                parent_phone: parentPhone,
+            });
 
-          // Clear the form so a success can't be resubmitted as a duplicate.
-          setStudentName('');
-          setStudentEmail('');
-          setStudentPhone('');
-          setStudentAge('');
-          setStudentDescription('');
-          setParentName('');
-          setParentEmail('');
-          setParentPhone('');
-          setSelectedProgram('');
-          setSelectedMode('');
-          setSelectedLocation('');
-          setSelectedTimeSlot('');
+            // Add new registration data to backend:
+            await apiClient.post('/registrations', {
+                student_id: studentData.id,
+                program_id: selectedProgram,
+                time_slot_id: selectedTimeSlot,
+            });
 
-          alert('Registration submitted successfully!');
-      } catch (error) {
-          alert('Error submitting registration: ' + error.message);
-      } finally {
-          setSubmitting(false);
-      }
-  };
-        
+            // Clear the form so a success can't be resubmitted as a duplicate.
+            setStudentName('');
+            setStudentEmail('');
+            setStudentPhone('');
+            setStudentAge('');
+            setStudentDescription('');
+            setParentName('');
+            setParentEmail('');
+            setParentPhone('');
+            setSelectedProgram('');
+            setSelectedMode('');
+            setSelectedLocation('');
+            setSelectedTimeSlot('');
+
+            alert('Registration submitted successfully!');
+        } catch (error) {
+            alert('Error submitting registration: ' + error.message);
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     return (
         <ScrollView style={styles.container}>
             <Text style={styles.header}>Student Registration</Text>
-            
+
             {/* STUDENT INFORMATION SECTION: */}
             <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Student Information</Text>
+                <Text style={styles.sectionTitle}>Student Information</Text>
 
-            {/* Name */}
-            <Text style={styles.label}>Student Name *</Text>
+                {/* Name */}
+                <Text style={styles.label}>Student Name *</Text>
                 <TextInput
                     style={styles.input}
                     value={studentName}
                     onChangeText={setStudentName}
                     placeholder="Enter student name"
-                    placeholderTextColor= "#666666"
+                    placeholderTextColor="#666666"
                 />
 
-            { /* Email */}
-            <Text style={styles.label}>Student Email</Text>
+                {/* Email */}
+                <Text style={styles.label}>Student Email</Text>
                 <TextInput
                     style={styles.input}
-                    value={studentEmail} 
+                    value={studentEmail}
                     onChangeText={setStudentEmail}
                     placeholder="Enter student email"
-                    placeholderTextColor= "#666666"
+                    placeholderTextColor="#666666"
                     keyboardType="email-address"
                 />
-                
+
                 {/* Phone number */}
-                <Text style={styles.label}>Student Phone</Text> 
-                    <TextInput
-                        style={styles.input}
-                        value={studentPhone}
-                        onChangeText={setStudentPhone}
-                        placeholder="Enter student phone"
-                        placeholderTextColor= "#666666"
-                        keyboardType="phone-pad"
-                    />
+                <Text style={styles.label}>Student Phone</Text>
+                <TextInput
+                    style={styles.input}
+                    value={studentPhone}
+                    onChangeText={setStudentPhone}
+                    placeholder="Enter student phone"
+                    placeholderTextColor="#666666"
+                    keyboardType="phone-pad"
+                />
 
                 {/* Age */}
                 <Text style={styles.label}>Age *</Text>
-                    <TextInput
-                        style={styles.input}
-                        value={studentAge}
-                        onChangeText={setStudentAge}
-                        placeholder="Enter age"
-                        placeholderTextColor= "#666666"
-                        keyboardType="numeric"
-                    />
-                
+                <TextInput
+                    style={styles.input}
+                    value={studentAge}
+                    onChangeText={setStudentAge}
+                    placeholder="Enter age"
+                    placeholderTextColor="#666666"
+                    keyboardType="numeric"
+                />
+
                 {/* Student Description (Additional Info) */}
                 <Text style={styles.label}>Description</Text>
-                    <TextInput
-                        style={styles.input}
-                        value={studentDescription}
-                        onChangeText={setStudentDescription}
-                        placeholder="Tell us about the student"
-                        placeholderTextColor= "#666666"
-                        multiline 
-                        numberOfLines={3}
-                    />
+                <TextInput
+                    style={styles.input}
+                    value={studentDescription}
+                    onChangeText={setStudentDescription}
+                    placeholder="Tell us about the student"
+                    placeholderTextColor="#666666"
+                    multiline
+                    numberOfLines={3}
+                />
             </View>
-                    
-            
+
             {/* PARENT INFORMATION SECTION: */}
             <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Parent Information</Text>
+                <Text style={styles.sectionTitle}>Parent Information</Text>
 
-            {/* Name */}
-            <Text style={styles.label}>Parent Name *</Text>
+                {/* Name */}
+                <Text style={styles.label}>Parent Name *</Text>
                 <TextInput
                     style={styles.input}
                     value={parentName}
                     onChangeText={setParentName}
                     placeholder="Enter parent name"
-                    placeholderTextColor= "#666666"
+                    placeholderTextColor="#666666"
                 />
 
-            { /* Email */}
-            <Text style={styles.label}>Parent Email</Text>
+                {/* Email */}
+                <Text style={styles.label}>Parent Email</Text>
                 <TextInput
                     style={styles.input}
-                    value={parentEmail} 
+                    value={parentEmail}
                     onChangeText={setParentEmail}
                     placeholder="Enter parent email"
-                    placeholderTextColor= "#666666"
+                    placeholderTextColor="#666666"
                     keyboardType="email-address"
                 />
-                
+
                 {/* Phone number */}
-                <Text style={styles.label}>Parent Phone</Text> 
-                    <TextInput
-                        style={styles.input}
-                        value={parentPhone}
-                        onChangeText={setParentPhone}
-                        placeholder="Enter parent phone"
-                        placeholderTextColor= "#666666"
-                        keyboardType="phone-pad"
-                    />
+                <Text style={styles.label}>Parent Phone</Text>
+                <TextInput
+                    style={styles.input}
+                    value={parentPhone}
+                    onChangeText={setParentPhone}
+                    placeholder="Enter parent phone"
+                    placeholderTextColor="#666666"
+                    keyboardType="phone-pad"
+                />
             </View>
 
-            { /* PROGRAM PICKER: */}
+            {/* PROGRAM PICKER: */}
             <View style={styles.section}>
                 <Text style={styles.label}>Program *</Text>
                 {programsLoading ? (
@@ -253,9 +254,9 @@ export default function RegistrationForm() {
                 )}
             </View>
 
-        { /* MODE PICKER: */}
-        <View style={styles.section}>
-            <Text style={styles.label}>Mode *</Text>
+            {/* MODE PICKER: */}
+            <View style={styles.section}>
+                <Text style={styles.label}>Mode *</Text>
                 <Picker
                     selectedValue={selectedMode}
                     onValueChange={(itemValue) => {
@@ -266,11 +267,11 @@ export default function RegistrationForm() {
                     <Picker.Item label="Online" value="online" />
                     <Picker.Item label="In-person" value="in-person" />
                 </Picker>
-        </View>
+            </View>
 
-        { /* LOCATION PICKER (only used if mode selected is "in-person"): */}
-        {selectedMode === 'in-person' && (
-            <View style={styles.section}>
+            {/* LOCATION PICKER (only used if mode selected is "in-person"): */}
+            {selectedMode === 'in-person' && (
+                <View style={styles.section}>
                     <Text style={styles.label}>Location *</Text>
                     <Picker
                         selectedValue={selectedLocation}
@@ -287,54 +288,53 @@ export default function RegistrationForm() {
                             />
                         ))}
                     </Picker>
+                </View>
+            )}
+
+            {/* TIME SLOT PICKER: */}
+            {Boolean(selectedProgram && selectedMode) && (
+                <View style={styles.section}>
+                    <Text style={styles.label}>Time Slot *</Text>
+                    {timeSlotsLoading ? (
+                        <Text>Loading time slots...</Text>
+                    ) : (
+                        <Picker
+                            selectedValue={selectedTimeSlot}
+                            onValueChange={(itemValue) => setSelectedTimeSlot(itemValue)}>
+                            <Picker.Item label="Select time slot" value="" />
+                            {sortSlots(timeSlots || []).map((slot) => (
+                                <Picker.Item
+                                    key={slot.id}
+                                    label={`${formatSlot(slot)} (${slot.current_count}/${slot.max_capacity})`}
+                                    value={slot.id}
+                                />
+                            ))}
+                        </Picker>
+                    )}
+                </View>
+            )}
+
+            {/* FORM SUBMISSION BUTTON */}
+            <TouchableOpacity
+                style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
+                onPress={handleSubmit}
+                disabled={submitting}>
+                <Text style={styles.submitButtonText}>
+                    {submitting ? 'Submitting...' : 'Submit Registration'}
+                </Text>
+            </TouchableOpacity>
+
+            {/* LANDING PAGE/RETURN BUTTON */}
+            <View style={styles.linkContainer}>
+                <Pressable onPress={() => navigation.navigate('Landing')}>
+                    <Text style={styles.secondaryButtonText}>Back to landing page</Text>
+                </Pressable>
             </View>
-        )}
-
-        { /* TIME SLOT PICKER: */}
-        {Boolean(selectedProgram && selectedMode) && (
-            <View style={styles.section}>
-                <Text style={styles.label}>Time Slot *</Text>
-                {timeSlotsLoading ? (
-                    <Text>Loading time slots...</Text>
-                ) : (
-                    <Picker
-                        selectedValue={selectedTimeSlot}
-                        onValueChange={(itemValue) => setSelectedTimeSlot(itemValue)}>
-                        <Picker.Item label="Select time slot" value="" />
-                        {timeSlots?.map((slot) => (
-                            <Picker.Item
-                                key={slot.id}
-                                label={`${slot.day_of_week} ${slot.start_time}-${slot.end_time} (${slot.current_count}/${slot.max_capacity})`}
-                                value={slot.id}
-                            />
-                        ))}
-                    </Picker>
-                )}
-            </View>
-        )}
-
-        {/* FORM SUBMISSION BUTTON */}
-        <TouchableOpacity
-            style={[styles.submitButton, submitting && styles.submitButtonDisabled]}
-            onPress={handleSubmit}
-            disabled={submitting}>
-            <Text style={styles.submitButtonText}>
-                {submitting ? 'Submitting...' : 'Submit Registration'}
-            </Text>
-        </TouchableOpacity>
-
-        {/* LANDING PAGE/RETURN BUTTON */}
-        <View style={styles.linkContainer}>
-            <Pressable
-                onPress={() => navigation.navigate('Landing')}>
-                <Text style={styles.secondaryButtonText}>Back to landing page</Text>
-            </Pressable>
-        </View>
         </ScrollView>
     );
 }
 
-const styles = StyleSheet.create({ 
+const styles = StyleSheet.create({
     container: {
         flex: 1,
         padding: 20,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
         backgroundColor: 'white',
         padding: 15,
         borderRadius: 10,
-        marginBottom: 10, 
+        marginBottom: 10,
         elevation: 3,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
@@ -376,29 +376,29 @@ const styles = StyleSheet.create({
         backgroundColor: '#fafafa',
     },
     secondaryButtonText: {
-    color: '#0a7ea4',
-    fontWeight: '600',
+        color: '#0a7ea4',
+        fontWeight: '600',
     },
     linkContainer: {
-    flexDirection: 'row',
-    gap: 4,
-    marginTop: 12,
-    alignItems: 'center',
+        flexDirection: 'row',
+        gap: 4,
+        marginTop: 12,
+        alignItems: 'center',
     },
     submitButton: {
-      backgroundColor: '#007AFF',
-      padding: 15,
-      borderRadius: 10,
-      alignItems: 'center',
-      marginTop: 20,
-      marginBottom: 30,
-  },
-  submitButtonDisabled: {
-      opacity: 0.5,
-  },
-  submitButtonText: {
-      color: 'white',
-      fontSize: 16,
-      fontWeight: 'bold',
-  },
+        backgroundColor: '#007AFF',
+        padding: 15,
+        borderRadius: 10,
+        alignItems: 'center',
+        marginTop: 20,
+        marginBottom: 30,
+    },
+    submitButtonDisabled: {
+        opacity: 0.5,
+    },
+    submitButtonText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
 });
