@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Text, View, Button } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -32,6 +31,13 @@ export default function LandingPage() {
                     <Button
                         title="Register a Student"
                         onPress={() => navigation.navigate("Registration")}
+                    />
+                )}
+
+                {isSignedIn && role !== 'admin' && (
+                    <Button
+                        title="My Registrations"
+                        onPress={() => navigation.navigate("MyRegistrations")}
                     />
                 )}
 

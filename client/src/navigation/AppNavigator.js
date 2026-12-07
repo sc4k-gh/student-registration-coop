@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -13,6 +12,7 @@ import SettingsPage from '../screens/settings_page';
 import CoursesPage from '../screens/courses_page';
 import RegistrationsPage from '../screens/registrations_page';
 import RegistrationForm from '../screens/parent/registration_form';
+import MyRegistrations from '../screens/parent/my_registrations';
 import LoginPage from '../screens/auth/login_page';
 import SignUpPage from '../screens/auth/signup_page';
 import RequireAuth from '../auth/RequireAuth';
@@ -76,6 +76,20 @@ export default function AppNavigator() {
           {() => (
             <RequireAuth>
               <RegistrationForm />
+            </RequireAuth>
+          )}
+        </Stack.Screen>
+
+        <Stack.Screen
+          name="MyRegistrations"
+          options={{
+            headerShown: true,
+            title: 'My Registrations',
+          }}
+        >
+          {() => (
+            <RequireAuth>
+              <MyRegistrations />
             </RequireAuth>
           )}
         </Stack.Screen>
