@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '../api/client.js';
 import { ErrorView, LoadingView } from '../components/StateViews.js';
 
-export default function DashboardScreen() {
-  // Fetch students, teachers, and programs from the backend.
+export default function DashboardScreen({ navigation }) {
+  // Fetch students, teachers, programs, and pending registrations from the backend.
   const {
     data: students,
     isLoading: studentsLoading,
@@ -36,19 +36,30 @@ export default function DashboardScreen() {
     queryFn: () => apiClient.get('/programs'),
   });
 
+  const {
+    data: pendingRegistrations,
+    isLoading: registrationsLoading,
+    isError: registrationsError,
+    refetch: refetchRegistrations,
+  } = useQuery({
+    queryKey: ['admin-registrations'],
+    queryFn: () => apiClient.get('/admin/registrations'),
+  });
+
   // Retry all dashboard data requests together.
   const refetchDashboard = () => Promise.all([
     refetchStudents(),
     refetchTeachers(),
     refetchPrograms(),
+    refetchRegistrations(),
   ]);
 
-  if (studentsLoading || teachersLoading || programsLoading) {
+  if (studentsLoading || teachersLoading || programsLoading || registrationsLoading) {
     return <LoadingView />;
   }
 
   // Show the shared error view if any dashboard request failed.
-  if (studentsError || teachersError || programsError) {
+  if (studentsError || teachersError || programsError || registrationsError) {
     return (
       <ErrorView
         message="Error loading dashboard."
@@ -57,58 +68,89 @@ export default function DashboardScreen() {
     );
   }
 
+  const pendingCount = pendingRegistrations?.length ?? 0;
+
   return (
     <View style={styles.container}>
       <Text style={styles.header}>Dashboard</Text>
 
-      <View style={styles.card}>
+      <Pressable
+        style={[styles.card, pendingCount > 0 && styles.pendingCardHighlight]}
+        onPress={() => navigation.navigate('Registrations')}
+      >
+        <Text style={styles.cardTitle}>Pending Registrations</Text>
+        <Text style={[styles.cardValue, pendingCount > 0 && styles.pendingValueHighlight]}>
+          {pendingRegistrations?.length ?? '-'}
+        </Text>
+      </Pressable>
+
+      <Pressable
+        style={styles.card}
+        onPress={() => navigation.navigate('Students')}
+      >
         <Text style={styles.cardTitle}>Total Students</Text>
         <Text style={styles.cardValue}>{students?.length ?? '-'}</Text>
-      </View>
+      </Pressable>
 
-      <View style={styles.card}>
+      <Pressable
+        style={styles.card}
+        onPress={() => navigation.navigate('Teachers')}
+      >
         <Text style={styles.cardTitle}>Total Teachers</Text>
         <Text style={styles.cardValue}>{teachers?.length ?? '-'}</Text>
-      </View>
+      </Pressable>
 
-      <View style={styles.card}>
+      <Pressable
+        style={styles.card}
+        onPress={() => navigation.navigate('Courses')}
+      >
         <Text style={styles.cardTitle}>Active Courses</Text>
-        <Text style={styles.cardValue}>{programs?.filter(p => p.status === 'active').length ?? '-'}</Text>
-      </View>
+        <Text style={styles.cardValue}>
+          {programs?.filter(p => p.status === 'active').length ?? '-'}
+        </Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        padding: 20,
-        backgroundColor: '#f5f5f5',
-    },
-    header: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        marginBottom: 20,
-        marginTop: 20,
-    },
-    card: {
-        backgroundColor: 'white',
-        padding: 20,
-        borderRadius: 10,
-        marginBottom: 15,
-        elevation: 3, // Shadow for Android
-        shadowColor: '#000', // Shadow for iOS
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-    },
-    cardTitle: {
-        fontSize: 16,
-        color: '#666',
-    },
-    cardValue: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        marginTop: 5,
-    },
+  container: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: '#f5f5f5',
+  },
+  header: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    marginTop: 20,
+  },
+  card: {
+    backgroundColor: 'white',
+    padding: 20,
+    borderRadius: 10,
+    marginBottom: 15,
+    elevation: 3, // Shadow for Android
+    shadowColor: '#000', // Shadow for iOS
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  pendingCardHighlight: {
+    backgroundColor: '#FFF7ED',
+    borderWidth: 2,
+    borderColor: '#F97316',
+  },
+  cardTitle: {
+    fontSize: 16,
+    color: '#666',
+  },
+  cardValue: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginTop: 5,
+  },
+  pendingValueHighlight: {
+    color: '#EA580C',
+  },
 });
