@@ -23,13 +23,15 @@ export const listTeachers = async (_req, res) => {
 export const listTeacherStudents = async (req, res) => {
   const { data, error } = await supabase
     .from('time_slots')
-    .select('id, teacher_id, day_of_week, registrations (student_id, students (*))')
+    .select('id, teacher_id, day_of_week, start_time, end_time, programs (name), registrations (id, status, student_id, students (*))')
     .eq('teacher_id', req.params.id)
+    .neq('registrations.status', 'rejected')
     .order('day_of_week', { ascending: true });
 
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 };
+
 
 export const createTeacher = async (req, res) => {
   const { name, email, phone_number } = req.body ?? {};
@@ -88,7 +90,7 @@ export const updateProgram = async (req, res) => {
 export const getProgram = async (req, res) => {
   const { data, error } = await supabase
     .from('programs')
-    .select('*, time_slots (id, mode, teacher_id, day_of_week, max_capacity, current_count)')
+    .select('*, time_slots (id, mode, teacher_id, location_id, locations (name), day_of_week, start_time, end_time, max_capacity, current_count)')
     .eq('id', req.params.id)
     .maybeSingle();
 
@@ -96,6 +98,7 @@ export const getProgram = async (req, res) => {
   if (!data) return res.status(404).json({ error: 'Program not found' });
   res.json(data);
 };
+
 
 export const createTimeSlot = async (req, res) => {
   const {

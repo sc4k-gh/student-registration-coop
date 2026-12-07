@@ -4,12 +4,13 @@ import { isUuid } from '../utils/validation.js';
 export const listMine = async (req, res) => {
   const { data, error } = await supabase
     .from('students')
-    .select('*, registrations(*)')
+    .select('*, registrations(*, programs(name), time_slots(day_of_week, start_time, end_time, mode, locations(name)))')
     .eq('parent_id', req.user.id);
 
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 };
+
 
 export const create = async (req, res) => {
   const { student_id, program_id, time_slot_id } = req.body ?? {};
