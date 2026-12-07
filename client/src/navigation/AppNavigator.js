@@ -66,7 +66,7 @@ export default function AppNavigator() {
 
         <Stack.Screen name="Dashboard">
           {() => (
-            <RequireAuth>
+            <RequireAuth role="admin">
               <MainApp />
             </RequireAuth>
           )}
@@ -74,7 +74,7 @@ export default function AppNavigator() {
 
         <Stack.Screen name="Registration">
           {() => (
-            <RequireAuth>
+            <RequireAuth role="parent">
               <RegistrationForm />
             </RequireAuth>
           )}
@@ -88,8 +88,24 @@ export default function AppNavigator() {
           }}
         >
           {(props) => (
-            <RequireAuth>
+            <RequireAuth role="admin">
               <TeacherForm {...props} />
+            </RequireAuth>
+          )}
+        </Stack.Screen>
+
+        <Stack.Screen
+          name="TeacherStudents"
+          options={({ route }) => ({
+            headerShown: true,
+            title: route.params?.name
+              ? `${route.params.name}'s Students`
+              : 'Teacher Students',
+          })}
+        >
+          {(props) => (
+            <RequireAuth role="admin">
+              <TeacherStudentsPage {...props} />
             </RequireAuth>
           )}
         </Stack.Screen>
